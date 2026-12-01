@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI OEL: CIFAR-10 Perceptron and MLP</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&display=swap">
+<style>
+html, body { margin: 0; background: #2b2b2b; }
+body { counter-reset: page; zoom: 0.5; }
+section { width: 1920px; height: 1080px; box-sizing: border-box; position: relative; overflow: hidden; margin: 0 auto 40px; }
+section > aside { display: none; }
+* { margin: 0; }
+@media print { body { zoom: 1; background: none; } section { margin: 0; page-break-after: always; } @page { size: 1920px 1080px; margin: 0; } }
+:root {
+  --ink: #14213D;
+  --paper: #F6F5F0;
+  --card: #FDFCF8;
+  --line: #DEDACD;
+  --soft: #4A5568;
+  --accent: #B4501A;
+  --accent-light: #F0A066;
+  --soft-dark: #C9D3E3;
+}
+body { font-family: 'Inter', Arial, sans-serif; }
+section {
+  padding: 128px 128px 160px;
+  background: var(--paper);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  counter-increment: page;
+}
+section.dark { background: var(--ink); color: var(--paper); }
+h1, h2, h3 { font-family: 'Space Grotesk', Arial, sans-serif; color: inherit; }
+h1 { font-size: 120px; font-weight: 700; line-height: 1.05; }
+h2 { font-size: 72px; font-weight: 600; line-height: 1.1; }
+h3 { font-size: 40px; font-weight: 600; line-height: 1.2; }
+p { font-size: 32px; line-height: 1.4; }
+.eyebrow { font-size: 28px; font-weight: 600; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; }
+.dark .eyebrow { color: var(--accent-light); }
+.head { display: flex; flex-direction: column; gap: 16px; }
+.lead { color: var(--soft); }
+.dark .lead { color: var(--soft-dark); }
+.small { font-size: 24px; color: var(--soft); }
+.dark .small { color: var(--soft-dark); }
+.pg { position: absolute; right: 128px; bottom: 64px; width: 120px; text-align: right; font-size: 24px; color: var(--soft); }
+.dark .pg { color: var(--soft-dark); }
+.pg::after { content: counter(page); }
+
+.row { display: flex; gap: 48px; flex: 1; }
+.col { display: flex; flex-direction: column; gap: 24px; flex: 1; }
+.cards { display: flex; gap: 32px; }
+.card { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 40px; display: flex; flex-direction: column; gap: 16px; }
+.card p { font-size: 28px; color: var(--soft); }
+.card .num { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 72px; font-weight: 700; color: var(--accent); line-height: 1; }
+.card.hl { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.card.hl p { color: var(--soft-dark); }
+.card.hl .num { color: var(--accent-light); }
+
+.big { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 160px; font-weight: 700; line-height: 1; color: var(--accent); }
+.dark .big { color: var(--accent-light); }
+.mono { font-family: 'Courier New', monospace; }
+
+table { font-size: 28px; color: var(--ink); width: 100%; }
+.dark table { color: var(--paper); }
+tr.hl { background: #F3E3D6; }
+
+.strip { display: flex; gap: 16px; }
+.strip img { width: 132px; height: 132px; object-fit: cover; border-radius: 8px; }
+
+.bars { display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.bar-row { display: flex; align-items: center; gap: 24px; }
+.bar-row .lbl { width: 200px; font-size: 28px; text-align: right; }
+.bar-row .val { font-size: 28px; font-weight: 600; }
+.bar { height: 36px; background: var(--ink); border-radius: 6px; }
+.bar.weak { background: var(--accent); }
+
+.quote { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 56px; font-weight: 600; line-height: 1.2; }
+
+.rise { animation: rise 600ms ease-out both; animation-delay: calc(var(--i, 0) * 120ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+</style></head><body>
+<section id="cover" class="dark" data-transition="fade" style="justify-content:space-between;">
+<div class="head">
+<p class="eyebrow">AI Lab · Open-Ended Lab</p>
+<h1>From perceptron to MLP<br>on CIFAR-10</h1>
+<p class="lead" style="width:1400px;">Building neural networks from scratch in NumPy, then training a PyTorch MLP to recognise 10 object classes.</p>
+</div>
+<div class="strip">
+<img class="rise" style="--i:0" src="../../app/samples/airplane.png" alt="Airplane sample">
+<img class="rise" style="--i:1" src="../../app/samples/automobile.png" alt="Automobile sample">
+<img class="rise" style="--i:2" src="../../app/samples/bird.png" alt="Bird sample">
+<img class="rise" style="--i:3" src="../../app/samples/cat.png" alt="Cat sample">
+<img class="rise" style="--i:4" src="../../app/samples/deer.png" alt="Deer sample">
+<img class="rise" style="--i:5" src="../../app/samples/dog.png" alt="Dog sample">
+<img class="rise" style="--i:6" src="../../app/samples/frog.png" alt="Frog sample">
+<img class="rise" style="--i:7" src="../../app/samples/horse.png" alt="Horse sample">
+<img class="rise" style="--i:8" src="../../app/samples/ship.png" alt="Ship sample">
+<img class="rise" style="--i:9" src="../../app/samples/truck.png" alt="Truck sample">
+</div>
+<p class="small">[Team member names] · [Course code] · December 2026</p>
+<aside>Introduce the team and the goal: understand how neural networks learn, starting from a single perceptron and ending with a deployed image classifier.</aside>
+</section>
+<section id="problem">
+<div class="head">
+<p class="eyebrow">Stage 1 · Problem</p>
+<h2>Recognise the object in a 32×32 photo</h2>
+</div>
+<div class="cards">
+<div class="card rise" style="--i:0"><p class="num">60,000</p><p>RGB images in CIFAR-10, loaded with torchvision</p></div>
+<div class="card rise" style="--i:1"><p class="num">10</p><p>balanced classes, 6,000 images each, so accuracy is a fair headline metric</p></div>
+<div class="card rise" style="--i:2"><p class="num">3,072</p><p>numeric features per image (3 × 32 × 32), flattened into one vector</p></div>
+</div>
+<div class="col">
+<h3>Why it is hard</h3>
+<p class="lead">Low resolution, look-alike classes (cat/dog, car/truck, deer/horse) and varied pose and background. The decision boundaries are highly nonlinear, so a single perceptron cannot work.</p>
+</div>
+<p class="pg"></p>
+<aside>We chose CIFAR-10 because it is a real image task, small enough to train an MLP on a CPU, and it exposes where an MLP hits its limits. No missing or corrupt values, so no cleaning was needed.</aside>
+</section>
+<section id="design">
+<div class="head">
+<p class="eyebrow">Stage 1 · Experimental design</p>
+<h2>A leak-free split, fixed by seed 42</h2>
+</div>
+<div class="row">
+<div class="col" style="flex:3;">
+<table>
+<tr><th style="width:24%">Subset</th><th style="width:18%">Size</th><th>Used for</th></tr>
+<tr><td>Train</td><td>45,000</td><td>Updating weights</td></tr>
+<tr><td>Validation</td><td>5,000</td><td>Early stopping, picking the architecture</td></tr>
+<tr><td>Test</td><td>10,000</td><td>Final evaluation, used once</td></tr>
+</table>
+<p class="lead">Per-channel mean and std come from the 45,000 training images only, then apply unchanged to validation and test.</p>
+</div>
+<div class="col" style="flex:2;">
+<h3>Factors we test</h3>
+<ul style="font-size:28px; line-height:1.6; color:var(--soft);">
+<li>Depth and width of hidden layers</li>
+<li>Activation function</li>
+<li>Learning rate and optimizer</li>
+<li>Dropout, weight decay, BatchNorm</li>
+<li>When to stop training</li>
+</ul>
+</div>
+</div>
+<p class="pg"></p>
+<aside>Stage 2 tests these ideas on synthetic data (AND, OR, XOR, blobs, moons). Stage 3 applies them to CIFAR-10 and evaluates with accuracy, macro precision, recall, F1, a per-class report and a confusion matrix.</aside>
+</section>
+<section id="perceptron">
+<div class="head">
+<p class="eyebrow">Stage 2A · Perceptron</p>
+<h2>Sigmoid suits binary classification best</h2>
+</div>
+<div class="cards">
+<div class="card rise" style="--i:0"><h3>Step</h3><p>Hard 0/1 output and no gradient. Works only with the classical perceptron rule on separable data.</p></div>
+<div class="card hl rise" style="--i:1"><h3>Sigmoid</h3><p>Smooth output in (0, 1) that reads as a probability, with a gradient everywhere for backpropagation.</p></div>
+<div class="card rise" style="--i:2"><h3>Linear</h3><p>Unbounded output. Acts like least squares and diverges at lr 1.0, with weights near ±250.</p></div>
+</div>
+<div class="col">
+<h3>Learning rate on AND and OR</h3>
+<p class="lead">Every rate from 0.001 to 1.0 converges in 4 to 6 epochs. With zero starting weights and a step activation, lr only scales the weights: the boundary does not change.</p>
+</div>
+<p class="pg"></p>
+<aside>All NumPy, seed 42. On the blobs dataset all three activations reach 100% accuracy with nearly the same straight boundary: a single perceptron always draws a straight line. Sigmoid clips z to ±500 to avoid overflow.</aside>
+</section>
+<section id="xor">
+<div class="head">
+<p class="eyebrow">Stage 2B · XOR</p>
+<h2>A hidden layer makes XOR separable</h2>
+</div>
+<div class="row">
+<div class="col">
+<h3>Perceptron: stuck</h3>
+<p class="lead">No straight line separates the two diagonals. The step perceptron cycles at 4 errors forever. The sigmoid version outputs about 0.5 for every input.</p>
+<h3>MLP [2, 2, 1]: solved</h3>
+<p class="lead">Final outputs 0.001, 0.998, 0.998, 0.003. Backprop matches numerical gradients within 1e-6.</p>
+</div>
+<div class="col">
+<table>
+<tr><th>Input</th><th>y</th><th>h1</th><th>h2</th></tr>
+<tr><td>(0, 0)</td><td>0</td><td>0.98</td><td>0.98</td></tr>
+<tr class="hl"><td>(0, 1)</td><td>1</td><td>0.02</td><td>1.00</td></tr>
+<tr class="hl"><td>(1, 0)</td><td>1</td><td>1.00</td><td>0.02</td></tr>
+<tr><td>(1, 1)</td><td>0</td><td>0.98</td><td>0.99</td></tr>
+</table>
+<p class="small">Both class-0 inputs land near (1, 1) in hidden space. Class-1 inputs (highlighted) move to (0, 1) and (1, 0), so one line now separates them.</p>
+</div>
+</div>
+<p class="pg"></p>
+<aside>MLP([2, 4, 1]) with lr 0.5: loss 0.705 at epoch 1, below 0.1 at epoch 955, 0.002 at epoch 10,000. The long flat start (about 300 epochs) is symmetry breaking. Two hidden units solve XOR for seeds 0 to 4.</aside>
+</section>
+<section id="moons">
+<div class="head">
+<p class="eyebrow">Stage 2B · Nonlinear data</p>
+<h2>Hidden layers bend around the moons</h2>
+</div>
+<div class="cards">
+<div class="card rise" style="--i:0"><p class="num">83.5%</p><h3>Perceptron</h3><p>A straight line cuts through both moons</p></div>
+<div class="card rise" style="--i:1"><p class="num">99.5%</p><h3>MLP [2, 8, 1]</h3><p>Loss 0.037 after 5,000 epochs</p></div>
+<div class="card rise" style="--i:2"><p class="num">99.0%</p><h3>MLP [2, 16, 1]</h3><p>Loss 0.042, no gain from width</p></div>
+<div class="card hl rise" style="--i:3"><p class="num">100%</p><h3>MLP [2, 16, 16, 1]</h3><p>Loss 0.005, may overfit the noise</p></div>
+</div>
+<p class="lead">Training accuracy on make_moons_2d (200 points, noise 0.1). Without a nonlinear activation, stacked layers collapse into one linear map.</p>
+<p class="pg"></p>
+<aside>A deeper net fits the training data tighter, which on noisy data is a warning sign, not just a better model. Stage 3 handles this with a validation split, dropout and early stopping. Slow sigmoid training motivates momentum and adaptive learning rates.</aside>
+</section>
+<section id="backprop">
+<div class="head">
+<p class="eyebrow">Stage 2C · Manual backprop</p>
+<h2>Hand gradient matches NumPy exactly</h2>
+</div>
+<div class="row">
+<div class="col" style="flex:3;">
+<table>
+<tr><th style="width:30%">Quantity</th><th>Formula</th><th style="width:22%">Value</th></tr>
+<tr><td>a_h0</td><td>sigmoid(z_h0)</td><td>0.553659</td></tr>
+<tr><td>y_hat</td><td>sigmoid(z_out)</td><td>0.256895</td></tr>
+<tr><td>delta</td><td>y_hat − y</td><td>−0.743105</td></tr>
+<tr class="hl"><td>grad</td><td>delta × a_j</td><td>−0.411427</td></tr>
+<tr><td>w_new</td><td>w_old − lr × grad</td><td>−1.173877</td></tr>
+</table>
+<p class="small">MLP([2, 2, 1]), lr 0.5, seed 42, sample x = [1, 0], y = 1. Updated weight: W2[0].</p>
+</div>
+<div class="col" style="flex:2;">
+<div class="card hl"><p class="num">0</p><p>Absolute difference between the hand value and mlp.backward (−0.411427097136)</p></div>
+<p class="lead">For sigmoid with BCE the chain rule collapses to (y_hat − y) × a_j.</p>
+</div>
+</div>
+<p class="pg"></p>
+<aside>The network predicts 0.257 for a positive sample, so delta is negative. Hidden unit 0 is active, so gradient descent increases its outgoing weight from −1.380 to −1.174, pushing the next prediction towards 1.</aside>
+</section>
+<section id="optim">
+<div class="head">
+<p class="eyebrow">Stage 2C · Optimizers</p>
+<h2>Momentum and a capped Bold Driver win</h2>
+</div>
+<table>
+<tr><th style="width:44%">Run (MLP [2, 8, 1] on moons)</th><th>Final loss</th><th>Epochs to loss ≤ 0.1</th><th>Train acc</th></tr>
+<tr><td>Fixed lr 0.1, no momentum</td><td>0.2693</td><td>not reached</td><td>88.5%</td></tr>
+<tr><td>Fixed lr 0.1, momentum 0.9</td><td>0.0102</td><td>1,757</td><td>100%</td></tr>
+<tr><td>Fixed lr 0.5</td><td>0.0373</td><td>3,020</td><td>99.5%</td></tr>
+<tr><td>Step decay from 0.5</td><td>0.2349</td><td>not reached</td><td>90.5%</td></tr>
+<tr><td>Bold Driver, uncapped</td><td>machine-dependent</td><td>306</td><td>unstable</td></tr>
+<tr class="hl"><td>Bold Driver, max_lr 5.0</td><td>0.0009</td><td>356</td><td>100%</td></tr>
+</table>
+<p class="lead">Step decay shrank the rate before the plateau was crossed. Uncapped Bold Driver grew the rate without limit and either blew up or saturated, depending on CPU rounding.</p>
+<p class="pg"></p>
+<aside>All runs share seed 42, so differences come only from the optimizer. Momentum 0.9 gives roughly 10x larger steps along a steady direction and escapes the plateau. The cap keeps Bold Driver fast and makes every number identical on all machines.</aside>
+</section>
+<section id="arch">
+<div class="head">
+<p class="eyebrow">Stage 3 · Architecture</p>
+<h2>Two hidden layers: 1024 → 512</h2>
+</div>
+<div class="cards">
+<div class="card rise" style="--i:0"><p class="num">54.0%</p><h3>512</h3><p>Best validation accuracy, 15 epochs</p></div>
+<div class="card hl rise" style="--i:1"><p class="num">56.6%</p><h3>1024 → 512</h3><p>Chosen: best on validation</p></div>
+<div class="card rise" style="--i:2"><p class="num">56.2%</p><h3>1024 → 512 → 256</h3><p>More parameters, no more accuracy</p></div>
+</div>
+<table>
+<tr><th style="width:28%">Choice</th><th>Value</th></tr>
+<tr><td>Layers</td><td>Linear + BatchNorm1d + ReLU + Dropout 0.3</td></tr>
+<tr><td>Optimizer</td><td>Adam, lr 1e-3, weight decay 1e-4, batch 128</td></tr>
+<tr><td>Early stopping</td><td>Patience 8 on validation loss, max 60 epochs</td></tr>
+</table>
+<p class="pg"></p>
+<aside>A fully connected net has no idea of spatial locality, so extra depth mostly adds capacity to memorise. ReLU avoids the vanishing gradients that sigmoid had in Stage 2. 3.7M parameters against 45k images overfits fast, hence dropout and weight decay.</aside>
+</section>
+<section id="training">
+<div class="head">
+<p class="eyebrow">Stage 3 · Training</p>
+<h2>Early stopping kept epoch 16</h2>
+</div>
+<div class="row">
+<div style="position:relative; width:1000px; height:540px;">
+<svg aria-label="Training loss falls from 1.68 to 0.97 over 24 epochs while validation loss flattens near 1.25 after epoch 16" width="1000" height="500" viewBox="0 0 1000 500" style="position:absolute; left:0; top:0; width:1000px; height:500px;">
+<line x1="0" y1="500" x2="1000" y2="500" stroke="#DEDACD" stroke-width="2"/>
+<line x1="652.2" y1="0" x2="652.2" y2="500" stroke="#B4501A" stroke-width="3" stroke-dasharray="10 8"/>
+<polyline fill="none" stroke="#14213D" stroke-width="5" stroke-linejoin="round" points="0,14.3 43.5,133.6 87,186.2 130.4,216.7 173.9,241.9 217.4,264.1 260.9,282.6 304.3,299.2 347.8,313.1 391.3,326.1 434.8,340.3 478.3,348.9 521.7,360.2 565.2,371 608.7,380.7 652.2,390.6 695.7,400.8 739.1,407.7 782.6,422.4 826.1,421.1 869.6,431.1 913,445.9 956.5,447.4 1000,457.9"/>
+<polyline fill="none" stroke="#B4501A" stroke-width="5" stroke-linejoin="round" points="0,124.3 43.5,171.5 87,211.3 130.4,212.9 173.9,235.2 217.4,244.2 260.9,257.2 304.3,254.6 347.8,265 391.3,278.4 434.8,268.1 478.3,277.1 521.7,280.6 565.2,278 608.7,283.3 652.2,287.4 695.7,280.7 739.1,278.3 782.6,274.1 826.1,284.7 869.6,284.2 913,281.6 956.5,280.4 1000,284"/>
+<circle cx="652.2" cy="287.4" r="12" fill="#B4501A"/>
+</svg>
+<p class="small" style="position:absolute; left:0; top:508px; width:300px;">Epoch 1</p>
+<p class="small" style="position:absolute; left:560px; top:508px; width:200px; text-align:center;">Epoch 16</p>
+<p class="small" style="position:absolute; left:800px; top:508px; width:200px; text-align:right;">Epoch 24</p>
+</div>
+<div class="col">
+<p style="font-size:28px;"><b>Navy:</b> training loss keeps falling.</p>
+<p style="font-size:28px;"><b style="color:var(--accent)">Orange:</b> validation loss bottoms out at 1.240 in epoch 16, then stays flat.</p>
+<p class="lead" style="font-size:28px;">Stopped at epoch 24. The train–validation gap grew from about 5 to 8 points: the start of overfitting.</p>
+</div>
+</div>
+<p class="pg"></p>
+<aside>Trained on CPU, about 10 seconds per epoch. At the best epoch, validation accuracy was 0.561 and training accuracy 0.615. Loss axis runs from 0.9 at the bottom to 1.7 at the top.</aside>
+</section>
+<section id="results">
+<div class="head">
+<p class="eyebrow">Stage 3C · Test results</p>
+<h2>56.3% on 10,000 unseen images</h2>
+</div>
+<div class="row">
+<div class="col" style="flex:0 0 520px;">
+<p class="big">56.3%</p>
+<p class="lead">Test accuracy. Validation gave 56.1%, so model selection did not overfit the validation split.</p>
+<p class="small">Macro precision 0.564 · recall 0.563 · F1 0.563</p>
+</div>
+<div class="bars">
+<p class="small">F1 score per class</p>
+<div class="bar-row"><p class="lbl">ship</p><div class="bar" style="width:621px;"></div><p class="val">0.69</p></div>
+<div class="bar-row"><p class="lbl">automobile</p><div class="bar" style="width:612px;"></div><p class="val">0.68</p></div>
+<div class="bar-row"><p class="lbl">horse</p><div class="bar" style="width:585px;"></div><p class="val">0.65</p></div>
+<div class="bar-row"><p class="lbl">airplane</p><div class="bar" style="width:567px;"></div><p class="val">0.63</p></div>
+<div class="bar-row"><p class="lbl">truck</p><div class="bar" style="width:549px;"></div><p class="val">0.61</p></div>
+<div class="bar-row"><p class="lbl">frog</p><div class="bar" style="width:540px;"></div><p class="val">0.60</p></div>
+<div class="bar-row"><p class="lbl">deer</p><div class="bar" style="width:450px;"></div><p class="val">0.50</p></div>
+<div class="bar-row"><p class="lbl">dog</p><div class="bar" style="width:423px;"></div><p class="val">0.47</p></div>
+<div class="bar-row"><p class="lbl">bird</p><div class="bar weak" style="width:360px;"></div><p class="val">0.40 · hardest</p></div>
+<div class="bar-row"><p class="lbl">cat</p><div class="bar weak" style="width:351px;"></div><p class="val">0.39 · hardest</p></div>
+</div>
+</div>
+<p class="pg"></p>
+<aside>The test set was used once, after every choice was fixed on validation data. Vehicles score best thanks to distinctive colours and backgrounds such as sea, sky and road. Animals with similar shapes and colours score worst.</aside>
+</section>
+<section id="errors">
+<div class="head">
+<p class="eyebrow">Stage 3C · Limits</p>
+<h2>Errors follow colour and background</h2>
+</div>
+<div class="cards">
+<div class="card rise" style="--i:0"><p class="num">409</p><h3>cat ↔ dog</h3></div>
+<div class="card rise" style="--i:1"><p class="num">306</p><h3>bird ↔ deer</h3></div>
+<div class="card rise" style="--i:2"><p class="num">296</p><h3>car ↔ truck</h3></div>
+<div class="card rise" style="--i:3"><p class="num">222</p><h3>airplane ↔ ship</h3></div>
+</div>
+<div class="row">
+<div class="col">
+<h3>Why accuracy plateaus near 56%</h3>
+<p class="lead">An MLP has no spatial weight sharing. An object shifted by a few pixels becomes a different input vector, so every position is learned separately.</p>
+</div>
+<div class="col">
+<h3>Next steps</h3>
+<p class="lead">A CNN for translation invariance, data augmentation (random crops and flips) and a learning-rate schedule.</p>
+</div>
+</div>
+<p class="pg"></p>
+<aside>Counts are test-set errors in both directions for each pair. Each pair shares colour and background, and an MLP sees 3,072 independent pixel values, so global colour and layout dominate what it learns.</aside>
+</section>
+<section id="deploy">
+<div class="head">
+<p class="eyebrow">Stage 3C · Deployment</p>
+<h2>A Streamlit app classifies any photo</h2>
+</div>
+<div class="cards">
+<div class="card rise" style="--i:0"><h3>1 · Upload</h3><p>Any PNG or JPEG, or one of 10 test-set samples. Oversized images are rejected.</p></div>
+<div class="card rise" style="--i:1"><h3>2 · Prepare</h3><p>Convert to RGB, resize to 32×32 and normalise with the training statistics.</p></div>
+<div class="card hl rise" style="--i:2"><h3>3 · Predict</h3><p>Show the top-3 classes with their probabilities.</p></div>
+</div>
+<div class="col">
+<p class="lead">The checkpoint loads once on CPU. A missing checkpoint shows a clear error message instead of a traceback.</p>
+<p class="mono" style="font-size:32px;">streamlit run app/streamlit_app.py</p>
+</div>
+<p class="pg"></p>
+<aside>Demo the app live here if time allows. Code lives in src/predict.py and app/streamlit_app.py, with tests in tests/test_app.py and tests/test_predict.py.</aside>
+</section>
+<section id="takeaways" class="dark">
+<div class="head">
+<p class="eyebrow">Takeaways</p>
+<h2>What we learned</h2>
+</div>
+<div class="col" style="gap:40px;">
+<p class="quote rise" style="--i:0">A perceptron draws one straight line. A hidden layer with a nonlinearity bends it.</p>
+<p class="quote rise" style="--i:1">Momentum and capped adaptive rates escape plateaus. Uncapped ones blow up.</p>
+<p class="quote rise" style="--i:2">An MLP reaches 56% on CIFAR-10. Beating that needs spatial structure: a CNN.</p>
+</div>
+<p class="lead">Thank you. Questions?</p>
+<p class="pg"></p>
+<aside>Close by linking the three stages: theory on toy data, verified backprop and optimizers, then a real model with honest evaluation and a working app.</aside>
+</section>
+</body></html>
