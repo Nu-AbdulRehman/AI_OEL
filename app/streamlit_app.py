@@ -1,8 +1,14 @@
 import os
 import sys
+import warnings
 
 import streamlit as st
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
+
+# Largest image the app will decode. A 4000x3000 photo is 12M pixels; anything far bigger is
+# most likely a "decompression bomb" (a tiny file whose header claims a huge image) and would
+# use hundreds of MB of RAM on the free server even though it is resized to 32x32 straight away.
+Image.MAX_IMAGE_PIXELS = 40_000_000
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -40,11 +46,23 @@ upload = st.file_uploader("Upload an image", type=["png", "jpg", "jpeg"])
 samples = sorted(f for f in os.listdir(SAMPLES) if f.endswith(".png")) if os.path.isdir(SAMPLES) else []
 choice = st.selectbox("...or pick a sample", ["(none)"] + samples)
 
+source = upload if upload is not None else (os.path.join(SAMPLES, choice) if choice != "(none)" else None)
+
 img = None
-if upload is not None:
-    img = Image.open(upload)
-elif choice != "(none)":
-    img = Image.open(os.path.join(SAMPLES, choice))
+if source is not None:
+    try:
+        with warnings.catch_warnings():
+            # Pillow only warns between MAX_IMAGE_PIXELS and twice that; treat the warning as an error too
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            img = Image.open(source)
+            # Image.open only reads the header; load() decodes the pixels, so truncated files fail here too
+            img.load()
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        st.error("That image is too large. Please upload a photo under 40 megapixels.")
+        st.stop()
+    except (UnidentifiedImageError, OSError):
+        st.error("That file could not be read as an image. Please upload a PNG or JPEG photo.")
+        st.stop()
 
 if img is not None:
     st.image(img, width=200)
