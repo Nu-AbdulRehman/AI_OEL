@@ -3,6 +3,8 @@ import copy
 
 import numpy as np
 
+from src.mlp_numpy import MLP
+
 
 def _sigmoid(z):
     return 1.0 / (1.0 + np.exp(-np.clip(z, -500, 500)))
@@ -102,13 +104,13 @@ def compare_runs(configs, X, y, layer_sizes, epochs, seed=42, return_models=Fals
     never leaks state between runs. With return_models=True, returns
     (curves, models) so callers can inspect the trained networks without retraining.
     """
-    from src.mlp_numpy import MLP
-
     curves, models = {}, {}
     for name, cfg in configs.items():
         kwargs = dict(cfg)
         schedule = kwargs.pop("lr_schedule", None)
-        kwargs.pop("seed", None)
+        if "seed" in kwargs:
+            # every run must start from the same weights, so the seed is set once for all of them
+            raise ValueError(f"config {name!r} sets 'seed'; pass seed to compare_runs instead")
         if schedule is not None:
             schedule = copy.deepcopy(schedule)
         mlp = MLP(list(layer_sizes), seed=seed, **kwargs)
