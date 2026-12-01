@@ -53,6 +53,12 @@ def test_bold_driver_equal_loss_keeps_lr():
     assert [bd(0, 1.0), bd(1, 1.0)] == pytest.approx([0.2, 0.2])
 
 
+def test_bold_driver_max_lr_caps_growth():
+    bd = BoldDriver(1.0, max_lr=1.1)
+    lrs = [bd(epoch, loss) for epoch, loss in enumerate([1.0, 0.9, 0.8, 0.7, 0.8])]
+    assert lrs == pytest.approx([1.0, 1.05, 1.1, 1.1, 0.55])
+
+
 def test_same_seed_same_init():
     _mlp_cls()
     X, y = _xor()
@@ -74,6 +80,14 @@ def test_compare_runs_copies_stateful_schedule():
     )
     assert curves["a"] == curves["b"]
     assert bd.prev_loss is None
+
+
+def test_compare_runs_return_models():
+    _mlp_cls()
+    X, y = _xor()
+    curves, models = compare_runs({"a": {"lr": 0.5}}, X, y, [2, 4, 1], epochs=3, return_models=True)
+    assert len(curves["a"]) == 3
+    assert models["a"].predict(X).shape == (4,)
 
 
 def test_epochs_to_reach():

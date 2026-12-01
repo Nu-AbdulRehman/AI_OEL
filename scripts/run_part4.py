@@ -50,18 +50,16 @@ def hand_calculation():
           f"abs diff = {abs(dW[1][0, 0] - out['grad']):.2e}\n")
 
 
-def summarize(title, curves, X, y, configs):
+def summarize(title, curves, models, X, y):
     print(f"## {title}\n")
-    print("| Run | Loss after epoch 1 | Final loss | Epochs to loss <= 0.1 | Train accuracy |\n|---|---|---|---|---|")
+    print("| Run | Loss after epoch 1 | Final loss | Epochs to loss <= 0.1 | Train accuracy | Final lr |\n"
+          "|---|---|---|---|---|---|")
     for name, losses in curves.items():
-        kwargs = dict(configs[name])
-        schedule = kwargs.pop("lr_schedule", None)
-        mlp = MLP(LAYERS, seed=42, **kwargs)
-        import copy
-        mlp.fit(X, y, EPOCHS, lr_schedule=copy.deepcopy(schedule))
+        mlp = models[name]
         acc = (mlp.predict(X) == y).mean()
         reach = epochs_to_reach(losses, TARGET)
-        print(f"| {name} | {losses[0]:.4f} | {losses[-1]:.4f} | {reach if reach else 'not reached'} | {acc:.3f} |")
+        print(f"| {name} | {losses[0]:.4f} | {losses[-1]:.4f} | {reach if reach else 'not reached'} "
+              f"| {acc:.3f} | {mlp.lr:.4g} |")
     print()
 
 
@@ -89,20 +87,17 @@ def main():
     X, y = make_moons_2d()
 
     mom_cfg = {"momentum 0.0": {"lr": 0.1, "momentum": 0.0}, "momentum 0.9": {"lr": 0.1, "momentum": 0.9}}
-    mom = compare_runs(mom_cfg, X, y, LAYERS, EPOCHS)
-    summarize(f"Momentum on moons (MLP {LAYERS}, lr 0.1, {EPOCHS} epochs)", mom, X, y, mom_cfg)
+    mom, mom_models = compare_runs(mom_cfg, X, y, LAYERS, EPOCHS, return_models=True)
+    summarize(f"Momentum on moons (MLP {LAYERS}, lr 0.1, {EPOCHS} epochs)", mom, mom_models, X, y)
 
     lr_cfg = {
         "fixed lr 0.5": {"lr": 0.5},
         "step_decay(0.5, 0.5, 1000)": {"lr": 0.5, "lr_schedule": step_decay(0.5, 0.5, 1000)},
         "BoldDriver(0.5)": {"lr": 0.5, "lr_schedule": BoldDriver(0.5)},
+        "BoldDriver(0.5, max_lr=5.0)": {"lr": 0.5, "lr_schedule": BoldDriver(0.5, max_lr=5.0)},
     }
-    lrs = compare_runs(lr_cfg, X, y, LAYERS, EPOCHS)
-    summarize(f"Learning-rate schedules on moons (MLP {LAYERS}, {EPOCHS} epochs)", lrs, X, y, lr_cfg)
-
-    bd = BoldDriver(0.5)
-    MLP(LAYERS, lr=0.5, seed=42).fit(X, y, EPOCHS, lr_schedule=bd)
-    print(f"BoldDriver final lr after {EPOCHS} epochs: {bd.lr:.4f}")
+    lrs, lr_models = compare_runs(lr_cfg, X, y, LAYERS, EPOCHS, return_models=True)
+    summarize(f"Learning-rate schedules on moons (MLP {LAYERS}, {EPOCHS} epochs)", lrs, lr_models, X, y)
 
     if args.fig_dir:
         os.makedirs(args.fig_dir, exist_ok=True)

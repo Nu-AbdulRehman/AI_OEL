@@ -68,12 +68,15 @@ class BoldDriver:
     """Adaptive learning rate: grow by `up` when the loss fell, shrink by `down` when it rose.
 
     Stateful (remembers the previous loss), so use a fresh instance per training run.
+    max_lr (optional) caps the growth; without it the lr grows by `up` every epoch
+    the loss keeps falling, which is unbounded.
     """
 
-    def __init__(self, lr0, up=1.05, down=0.5):
+    def __init__(self, lr0, up=1.05, down=0.5, max_lr=None):
         self.lr0 = lr0
         self.up = up
         self.down = down
+        self.max_lr = max_lr
         self.lr = lr0
         self.prev_loss = None
 
@@ -83,22 +86,25 @@ class BoldDriver:
         if self.prev_loss is not None:
             if loss < self.prev_loss:
                 self.lr *= self.up
+                if self.max_lr is not None:
+                    self.lr = min(self.lr, self.max_lr)
             elif loss > self.prev_loss:
                 self.lr *= self.down
         self.prev_loss = loss
         return self.lr
 
 
-def compare_runs(configs, X, y, layer_sizes, epochs, seed=42):
+def compare_runs(configs, X, y, layer_sizes, epochs, seed=42, return_models=False):
     """Train one MLP per config from the same seed and return the loss curve of each.
 
     Each config holds MLP keyword arguments (lr, momentum, ...) plus an optional
     "lr_schedule". Schedules are copied per run so a stateful one (BoldDriver)
-    never leaks state between runs.
+    never leaks state between runs. With return_models=True, returns
+    (curves, models) so callers can inspect the trained networks without retraining.
     """
     from src.mlp_numpy import MLP
 
-    curves = {}
+    curves, models = {}, {}
     for name, cfg in configs.items():
         kwargs = dict(cfg)
         schedule = kwargs.pop("lr_schedule", None)
@@ -107,7 +113,8 @@ def compare_runs(configs, X, y, layer_sizes, epochs, seed=42):
             schedule = copy.deepcopy(schedule)
         mlp = MLP(list(layer_sizes), seed=seed, **kwargs)
         curves[name] = list(mlp.fit(X, y, epochs, lr_schedule=schedule))
-    return curves
+        models[name] = mlp
+    return (curves, models) if return_models else curves
 
 
 def epochs_to_reach(losses, target):
