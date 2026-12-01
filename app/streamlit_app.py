@@ -2,7 +2,7 @@ import os
 import sys
 
 import streamlit as st
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -40,11 +40,17 @@ upload = st.file_uploader("Upload an image", type=["png", "jpg", "jpeg"])
 samples = sorted(f for f in os.listdir(SAMPLES) if f.endswith(".png")) if os.path.isdir(SAMPLES) else []
 choice = st.selectbox("...or pick a sample", ["(none)"] + samples)
 
+source = upload if upload is not None else (os.path.join(SAMPLES, choice) if choice != "(none)" else None)
+
 img = None
-if upload is not None:
-    img = Image.open(upload)
-elif choice != "(none)":
-    img = Image.open(os.path.join(SAMPLES, choice))
+if source is not None:
+    try:
+        img = Image.open(source)
+        # Image.open only reads the header; load() decodes the pixels, so truncated files fail here too
+        img.load()
+    except (UnidentifiedImageError, OSError):
+        st.error("That file could not be read as an image. Please upload a PNG or JPEG photo.")
+        st.stop()
 
 if img is not None:
     st.image(img, width=200)
