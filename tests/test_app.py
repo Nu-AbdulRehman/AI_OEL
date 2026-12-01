@@ -51,3 +51,13 @@ def test_unreadable_image_shows_error(app_dir, content):
     assert not at.exception
     assert "could not be read as an image" in at.error[0].value
     assert not at.subheader
+
+
+@pytest.mark.parametrize("side", [7000, 20000])
+def test_oversized_image_shows_error(app_dir, side):
+    # 1-bit PNGs stay small on disk but claim 49M (Pillow's warning range) or 400M pixels (its error range)
+    Image.new("1", (side, side)).save(app_dir / "app" / "samples" / "huge.png")
+    at = run_with_sample(app_dir, "huge.png")
+    assert not at.exception
+    assert "too large" in at.error[0].value
+    assert not at.subheader
